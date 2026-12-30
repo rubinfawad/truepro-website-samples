@@ -1,0 +1,41 @@
+name: Update samples
+on:
+  workflow_dispatch:
+    inputs:
+      pages: {description: Pages file, required: true}
+      media: {description: Media file, required: true}
+      clips: {description: Clips file, required: false}
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get files
+        env:
+          A: ${{ inputs.pages }}
+          B: ${{ inputs.media }}
+          C: ${{ inputs.clips }}
+        run: |
+          get() { curl -fsSL -o "$2" "https://drive.usercontent.google.com/download?id=$1&export=download&confirm=t"; }
+          mkdir -p "$RUNNER_TEMP/x"; cd "$RUNNER_TEMP/x"
+          get "$A" a.zip; get "$B" b.zip
+          echo "a4e5893389cdace2d153df03b735a563bd428453c865a64aae4f30cf4b7091ac  a.zip" | sha256sum -c
+          echo "f52a67c5c16f7ad713d6ad6d3278c2ea727ffed25c1b397f96dc2eb7ecd66505  b.zip" | sha256sum -c
+          unzip -qo a.zip -d "$GITHUB_WORKSPACE"; unzip -qo b.zip -d "$GITHUB_WORKSPACE"
+          if [ -n "$C" ]; then get "$C" c.mp4; file c.mp4; fi
+      - name: Build hero loops
+        if: inputs.clips != ''
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg >/dev/null
+          c="$RUNNER_TEMP/x/c.mp4"; ffprobe -v error -show_entries stream=codec_type,width,height,r_frame_rate:format=duration "$c"
+          loop() { ffmpeg -y -loglevel error -ss "$1" -t 9.7 -i "$c" -an -filter_complex "[0:v]fps=24,scale=1280:-2,split[a][b];[a]trim=0.8:9.7,setpts=PTS-STARTPTS[m];[b]trim=0:0.8,setpts=PTS-STARTPTS[h];[m][h]xfade=transition=fade:duration=0.8:offset=8.05,format=yuv420p" -c:v libx264 -preset slow -crf 25 -movflags +faststart "m/$2.mp4"; ffmpeg -y -loglevel error -i "m/$2.mp4" -frames:v 1 -q:v 4 "m/$2.jpg"; }
+          loop 0.1 hero-3; loop 10.2 hero-2; loop 20.25 hero-1; ls -la m/hero-*
+      - name: Save
+        run: |
+          git config user.name rubinfawad; git config user.email rubinfawad@users.noreply.github.com
+          git add -A
+          git commit -m "Add three website design samples" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+          Claude-Session: https://claude.ai/code/session_01MoXGCu912PvogzYvbyvFH8"
+          git push
