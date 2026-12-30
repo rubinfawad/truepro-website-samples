@@ -1,0 +1,26 @@
+name: Publish full site preview
+on:
+  workflow_dispatch:
+    inputs:
+      file: {description: Drive file id of the zip, required: true}
+      sha: {description: sha256 of the zip, required: true}
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          F: ${{ inputs.file }}
+          H: ${{ inputs.sha }}
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/a.zip" "https://drive.usercontent.google.com/download?id=$F&export=download&confirm=t"
+          echo "$H  $RUNNER_TEMP/a.zip" | sha256sum -c
+          rm -rf new-site; unzip -qo "$RUNNER_TEMP/a.zip"
+          cp m/hero-*.mp4 new-site/m/
+          git config user.name rubinfawad; git config user.email rubinfawad@users.noreply.github.com
+          git add -A new-site
+          git commit -m "Update full site preview in the Classic badge design" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+          Claude-Session: https://claude.ai/code/session_01MoXGCu912PvogzYvbyvFH8"
+          git push
